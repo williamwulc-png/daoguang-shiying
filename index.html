@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>刀光诗影</title>
+<meta name="description" content="在三十四万首诗、词、曲里数十三种兵器：诗人笔下的剑，和战阵里的弩，为什么不是同一批。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- 纸纹、拓片斑驳、墨迹毛边：三个滤镜，全站共用 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="f-mo" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035 0.12" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="f-ta" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 1.55" result="h"/>
+      <feComposite in="SourceGraphic" in2="h" operator="out"/>
+    </filter>
+  </defs>
+</svg>
+<header class="top">
+  <a class="brand" href="#/"><span class="brand-t">刀光诗影</span></a>
+  <nav aria-label="主导航">
+    <a href="#/" data-nav="juan">长卷</a>
+    <a href="#/pu" data-nav="pu">兵器谱</a>
+    <a href="#/ren" data-nav="ren">诗人</a>
+    <a href="#/ling" data-nav="ling">飞花令</a>
+    <a href="#/fa" data-nav="fa">方法</a>
+  </nav>
+</header>
+<main id="app" tabindex="-1"></main>
+<footer class="foot">
+  <p>诗词文本：chinese-poetry 开源诗词库（MIT 许可）。制度文献：《通典》《唐六典》，据殆知阁电子本摘引。字体：马善政毛笔楷书（SIL OFL）。</p>
+  <p>数字人文导论课程作品。统计由程序按字词匹配得出，方法、词表和已知误差见<a href="#/fa">方法</a>一页。兵器图为示意线描，不是文物实测。</p>
+</footer>
+<div id="tip" class="tip" hidden></div>
+<script src="data/stats.js"></script>
+<script src="assets/art.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
