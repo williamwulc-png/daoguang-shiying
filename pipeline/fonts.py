@@ -5,7 +5,7 @@
 import json, re, sys, urllib.parse, urllib.request
 stats, out = sys.argv[1], sys.argv[2]
 s = open(stats, encoding='utf-8').read(); d = json.loads(s[s.index('=') + 1:s.rindex(';')])
-chars = set('刀光诗影一二三四五人令抽句带走，')
+chars = set('刀光诗影一二三四五人令抽句带走，问填')
 for w in d['weapons']: chars.update(w['n'])
 for wk in d['colloc'].values():
     for lst in wk.values(): chars.update(z[0] for z in lst)

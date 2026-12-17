@@ -70,7 +70,8 @@
     var PW = Wd - LW - 120, s = '<svg viewBox="0 0 ' + Wd + ' ' + (items.length * rowH + 6) + '" role="img" aria-label="' + esc(opt.aria || '数量对比图') + '">';
     items.forEach(function (it, i) {
       var y = i * rowH + rowH / 2 + 3, x0 = LW + 16, len = it.hollow ? (it.v ? 46 : 3) : Math.max(3, it.v / max * PW), col = it.color || 'var(--mo)';
-      s += '<g' + (it.tip ? ' data-tip="' + esc(it.tip) + '"' : '') + '>';
+      s += '<g' + (it.k ? ' class="brow" data-k="' + it.k + '" tabindex="0" role="button" aria-label="' + esc(it.label + ' ' + it.text) + '"' : '') + (it.tip ? ' data-tip="' + esc(it.tip) + '"' : '') + '>';
+      if (it.k) s += '<rect x="0" y="' + (y - rowH / 2) + '" width="' + Wd + '" height="' + rowH + '" fill="transparent"/><circle class="sel" cx="7" cy="' + y + '" r="3.2" fill="var(--zhu)"/><text class="you" x="' + (Wd - 2) + '" y="' + (y + 5) + '" text-anchor="end" style="font-size:12px;fill:var(--zhu)"></text>';
       s += '<text x="' + (LW - 4) + '" y="' + (y + (opt.brush === false ? 5 : 8)) + '" text-anchor="end" style="font-family:' + (opt.brush === false ? 'var(--f-song)' : 'var(--f-brush)') + ';font-size:' + (opt.brush === false ? 15 : 24) + 'px">' + esc(it.label) + '</text>';
       s += '<path d="M' + (LW + 4) + ' ' + y + 'h8M' + (LW + 13) + ' ' + (y - 7) + 'v14" stroke="' + col + '" stroke-width="1.6" fill="none"/>';
       var tipL = Math.min(16, len * 0.6);
@@ -137,7 +138,7 @@
     var T = 'tang', jian = WK.jian, nu = WK.nu, gong = WK.gong, dao = WK.dao, qiang = WK.qiang, shi = WK.shi;
     var h = pick(HERO);
     var tangItems = W.slice().sort(function (a, b) { return b.by[T].poems - a.by[T].poems; }).map(function (w) {
-      return { label: w.n, v: w.by[T].poems, text: fmt(w.by[T].poems) + ' 篇', tip: '唐诗里写到' + w.full + '的有 ' + fmt(w.by[T].poems) + ' 篇，每千篇 ' + r1(rate(w, T)) + ' 篇', color: w.k === 'nu' ? 'var(--tong)' : null };
+      return { label: w.n, v: w.by[T].poems, text: fmt(w.by[T].poems) + ' 篇', k: w.k, color: w.k === 'nu' ? 'var(--tong)' : null };
     });
     var share = poetsOf(T).filter(function (p) { return p[2] >= 100; }).sort(function (a, b) { return b[wi('jian')] / b[2] - a[wi('jian')] / a[2]; }).slice(0, 10);
     var cp = D.colloc_poet[T] || {};
@@ -146,9 +147,23 @@
     s += '<section class="ta hero"><div class="wrap hero-grid">' +
       '<h1 class="hero-title ke">刀光诗影</h1>' +
       '<div class="hero-mid"><p class="hero-sub">在 ' + fmt(TOTAL) + ' 首诗、词、曲里，数十三种兵器</p>' + ART.sword() +
-      '<p class="hero-lede">唐诗里，写到剑的有 <b class="num">' + fmt(jian.by[T].poems) + '</b> 篇，写到弩的只有 <b class="num">' + nu.by[T].poems + '</b> 篇。可在同时代的兵书里，弩手和弓手几乎一样多。诗人笔下的兵器，和战阵里的兵器，不是同一批。</p>' +
-      '<div class="hero-go"><a href="#y1">从头读起</a><a href="#/pu">翻兵器谱</a><a href="#/ling">来一局飞花令</a></div></div>' +
+      '<p class="hero-lede">诗人最爱写哪一件兵器？军队最倚重的又是哪一件？这两个问题的答案不一样。往下读之前，先猜两回。</p>' +
+      '<div class="hero-go"><a href="#wen">先猜一猜 ↓</a></div></div>' +
       '<p class="hero-verse">' + mark(h[0], h[1], true) + '<small>' + h[2] + '</small></p>' +
+      '</div></section>';
+    // 开卷两问：先猜，后揭
+    s += '<section class="ta wen" id="wen"><div class="wrap">' +
+      '<div class="wen-q" id="q1"><div class="wen-n ke">问一</div><div class="wen-b">' +
+      '<h2>' + fmt(CK.tang.poems) + ' 首唐诗里，诗人写得最多的是哪一种兵器？</h2><p class="wen-hint">从架上取一件。</p>' +
+      '<div class="rack rv" id="rack" role="group" aria-label="十三种兵器">' + W.map(function (w) { return '<button data-k="' + w.k + '">' + ART.svg(w.k) + '<b>' + w.n + '</b></button>'; }).join('') + '</div>' +
+      '<div class="wen-a" id="a1" aria-live="polite"></div></div></div>' +
+      '<div class="wen-q" id="q2" hidden><div class="wen-n ke">问二</div><div class="wen-b">' +
+      '<h2>写到剑的有 ' + fmt(jian.by[T].poems) + ' 篇，第一柄是它。写到弩的有多少篇？</h2><p class="wen-hint">按住第二柄的剑尖，拖到你觉得合适的长度。也可以用键盘的左右键。</p>' +
+      '<div class="tuo"><div class="tuo-row"><b>剑</b><div class="tuo-track"><i class="ren" style="width:100%"></i></div><span class="num">' + fmt(jian.by[T].poems) + ' 篇</span></div>' +
+      '<div class="tuo-row"><b>弩</b><div class="tuo-track" id="tt"><i class="ren cai" id="tb" style="width:0%"></i><input type="range" id="tr" min="0" max="' + jian.by[T].poems + '" step="1" value="0" aria-label="你猜写到弩的唐诗有多少篇"><span class="tuo-h" id="th" style="left:0%"></span></div><span class="num" id="tn">你猜 0 篇</span></div>' +
+      '<div class="tuo-row zhen" id="tzr" hidden><b></b><div class="tuo-track"><i class="ren" id="tz" style="width:0%"></i></div><span class="num">实际 ' + nu.by[T].poems + ' 篇</span></div></div>' +
+      '<p class="wen-act"><button class="btn" id="jie" disabled>揭晓</button><a href="#y1">不猜了，直接读</a></p>' +
+      '<div class="wen-a" id="a2" aria-live="polite"></div></div></div>' +
       '</div></section><div class="wrap">';
     // 一
     s += '<section class="zhang" id="y1">' + zhang('一', '卷之一', '最早的诗里没有剑') +
@@ -165,7 +180,8 @@
       '<p>《唐六典》记武库令掌管的器械，分弓、弩、箭、刀、枪、甲、彭排（盾）等类。弩有七种，刀有四种，没有“剑”这一类。剑字只出现在小注里，用来解释仪刀和陌刀的来历。</p>' +
       '<blockquote class="yin">弩之制有七：一曰擘张弩，二曰角弓弩，三曰木单弩，四曰大木单弩，五曰竹竿弩，六曰大竹竿弩，七曰伏远弩。<br>刀之制有四：一曰仪刀，二曰鄣刀，三曰横刀，四曰陌刀。<cite>《唐六典》卷十六“武库令”</cite></blockquote>' +
       '<p>要注意两点。兵法里的数字是编制，不是战场上的实数。诗里的篇数是提到的次数，不是诗人见过的次数。这两组数字不能直接相减，但放在一起，方向是清楚的：军队倚重的弩，诗人几乎不写。</p></div>' +
-      '<div><figure class="fig rv"><h3>唐诗里的十三种兵器（篇数）</h3>' + blades(tangItems, { aria: '唐诗中写到各种兵器的篇数' }) + '<figcaption>剑身越长，写到它的诗越多。青绿色的一柄是弩。</figcaption></figure>' +
+      '<div><figure class="fig rv" id="tangfig"><h3>唐诗里的十三种兵器（篇数）</h3>' + blades(tangItems, { aria: '唐诗中写到各种兵器的篇数' }) + '<figcaption>剑身越长，写到它的诗越多。青绿色的一柄是弩。<b>点任意一柄</b>，下面换成它在唐诗里的句子；带红点的是现在选中的。</figcaption>' +
+      '<div class="pu-lines" id="lines2" style="margin-top:14px"></div><p class="kv" id="cap2" style="margin:8px 0 26px"></p></figure>' +
       '<figure class="fig wide"><h3>同一对兵器，两种比例</h3>' + split(gong.by[T].poems, nu.by[T].poems, '弓', '弩', '唐诗里写到它们的篇数') + split(2200, 2000, '弓手', '弩手', '李靖兵法里一万四千战兵的编制') +
       '<figcaption>诗里弓和弩是十比一，编制里几乎是一比一。</figcaption></figure></div></div></section>';
     // 三
@@ -202,7 +218,7 @@
     s += '<section class="ta end"><div class="wrap card-box"><canvas id="card" width="600" height="900" aria-label="抽到的诗句"></canvas>' +
       '<div><h2 class="ke">抽一句，带走</h2><p>从三万多句写到兵器的诗里随手抽一句，做成一张拓片。</p>' +
       '<p style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn" id="draw">再抽一句</button><button class="btn line" id="save">保存图片</button></p>' +
-      '<p style="font-size:14px">还想接着逛：<a href="#/pu">十三种兵器的谱页</a>，<a href="#/ren">查一位诗人写了哪些兵器</a>，或者<a href="#/ling">来一局飞花令</a>。</p></div></div></section>';
+      '<p style="font-size:14px">还想接着逛：<a href="#/pu">十三种兵器的谱页</a>，<a href="#/ren">查一位诗人写了哪些兵器</a>，或者<a href="#/ling">去填十句兵器</a>。</p></div></div></section>';
     app.innerHTML = s;
     reveal();
     // 诗句
@@ -213,6 +229,49 @@
     fill1(); app.querySelector('#more1').onclick = fill1;
     function fill5() { versesInto(app.querySelector('#lines5'), 'dao', function (r) { return r[0] === 5; }, 8); }
     fill5(); app.querySelector('#more5').onclick = fill5;
+    // 卷二：点剑身换诗句
+    var fig2 = app.querySelector('#tangfig');
+    function sel2(k) {
+      fig2.querySelectorAll('.brow').forEach(function (g) { g.classList.toggle('on', g.dataset.k === k); });
+      versesInto(app.querySelector('#lines2'), k, function (r) { return r[0] === 2; }, 5);
+      app.querySelector('#cap2').innerHTML = '唐诗里的“' + WK[k].n + '”。<a href="#/pu/' + k + '">看它的谱页</a>';
+    }
+    fig2.addEventListener('click', function (e) { var g = e.target.closest('.brow'); if (g) sel2(g.dataset.k); });
+    fig2.addEventListener('keydown', function (e) { var g = e.target.closest('.brow'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sel2(g.dataset.k); } });
+    sel2('nu');
+    // 问一：取一件
+    var rack = app.querySelector('#rack'), q2 = app.querySelector('#q2'), calm = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+    rack.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || rack.classList.contains('done')) return;
+      var k = b.dataset.k; rack.classList.add('done');
+      rack.querySelectorAll('button').forEach(function (x) { x.disabled = true; x.classList.toggle('yes', x.dataset.k === 'jian'); x.classList.toggle('no', x === b && k !== 'jian'); });
+      app.querySelector('#a1').innerHTML = '<p class="wen-big">' + (k === 'jian' ? '对，是剑。' : '是剑。你取的是' + WK[k].n + '，它排第几，到卷二再看。') + '</p>';
+      var you = fig2.querySelector('.brow[data-k="' + k + '"] .you'); if (you) you.textContent = '你取的';
+      q2.hidden = false; setTimeout(function () { q2.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' }); }, 500);
+    });
+    // 问二：拖剑身
+    var tt = app.querySelector('#tt'), tr = app.querySelector('#tr'), tb = app.querySelector('#tb'), th = app.querySelector('#th'), tn = app.querySelector('#tn'), jie = app.querySelector('#jie'), MAXJ = jian.by[T].poems, REAL = nu.by[T].poems, locked = false;
+    function setV(v, quiet) {
+      v = Math.max(0, Math.min(MAXJ, Math.round(v))); tr.value = v; var pc = 100 * v / MAXJ;
+      tb.style.width = pc + '%'; th.style.left = pc + '%'; tn.textContent = '你猜 ' + fmt(v) + ' 篇';
+      if (!quiet) { tt.classList.add('touched'); jie.disabled = false; }
+    }
+    function fromX(x) { var bx = tt.getBoundingClientRect(); setV((x - bx.left) / bx.width * MAXJ); }
+    tt.addEventListener('pointerdown', function (e) { if (locked) return; tt.setPointerCapture(e.pointerId); tt.classList.add('drag'); fromX(e.clientX); e.preventDefault(); tr.focus({ preventScroll: true }); });
+    tt.addEventListener('pointermove', function (e) { if (!locked && tt.classList.contains('drag')) fromX(e.clientX); });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { tt.addEventListener(ev, function () { tt.classList.remove('drag'); }); });
+    tr.addEventListener('input', function () { if (!locked) setV(+tr.value); });
+    jie.onclick = function () {
+      if (locked) return; locked = true; var v = +tr.value; tr.disabled = true; jie.hidden = true; tt.classList.add('lock');
+      jie.parentNode.hidden = true;
+      var zr = app.querySelector('#tzr'); zr.hidden = false; setTimeout(function () { app.querySelector('#tz').style.width = (100 * REAL / MAXJ) + '%'; }, 60);
+      var msg = v === REAL ? '一篇不差：' + REAL + ' 篇。' : v > REAL * 1.5 ? '你猜 ' + fmt(v) + ' 篇，是实际的 ' + (v / REAL >= 10 ? Math.round(v / REAL) : (v / REAL).toFixed(1)) + ' 倍。实际只有 ' + REAL + ' 篇。' : v < REAL / 1.5 ? '你猜 ' + fmt(v) + ' 篇，实际是 ' + REAL + ' 篇。你比多数人更不看好它。' : '你猜 ' + fmt(v) + ' 篇，很接近。实际是 ' + REAL + ' 篇。';
+      app.querySelector('#a2').innerHTML = '<p class="wen-big">' + msg + '</p>' +
+        '<div class="dui"><div><small>诗里</small><p>每 <b class="num">' + fmt(Math.round(CK.tang.poems / REAL)) + '</b> 首唐诗<br>有 <b class="num">1</b> 首写到弩</p></div>' +
+        '<div><small>军中</small><p>每 <b class="num">7</b> 名战兵<br>有 <b class="num">1</b> 名弩手</p></div></div>' +
+        '<p class="wen-cite">军中的数字出自杜佑《通典》卷一百四十八所引李靖兵法：战兵一万四千人，其中弩手二千人（由原文各军人数相加）。这是编制，不是战场上的实数。原文在卷二。</p>' +
+        '<p class="wen-act"><a href="#y1">这个落差是怎么来的？从最早的诗读起 ↓</a></p>';
+    };
     // 同句字：点字看例句
     app.querySelector('#zi').addEventListener('click', function (e) {
       var b = e.target.closest('.zi[data-zi]'); if (!b) return;
@@ -331,6 +390,80 @@
     if (!name) window.scrollTo(0, 0);
   }
 
+  // ---------- 填兵器：真实诗句挖掉兵器字，让人选 ----------
+  var keyH = null, TIAN = ['jian', 'dao', 'gong', 'nu', 'ge', 'ji'], OTHER = '剑刀弓弩戈戟箭矢枪矛槊镞铗';
+  function viewTian() {
+    document.title = '填兵器 · 刀光诗影';
+    app.innerHTML = '<div class="wrap" style="padding-top:34px;max-width:900px"><header class="zhang-h"><div class="zhang-n"><small>试一试</small>填</div><h2>这一句里，诗人写的是哪件兵器</h2></header>' +
+      '<p>十句真实的诗，每句挖掉一个兵器字。六件里选一件填回去。句子出自唐诗、宋诗、宋词和元曲，填完会告诉你出处。</p>' +
+      '<div class="ta tian-stage" id="tg"><p style="color:#9a9e9e">正在取诗句……</p></div>' +
+      '<p class="kv" style="margin-top:16px">想换个玩法，可以<a href="#/ling/fei">接飞花令</a>：我出一句，你接一句带同一种兵器的原句。</p></div>';
+    window.scrollTo(0, 0);
+    var tg = app.querySelector('#tg'), pools = {}, st;
+    Promise.all(TIAN.map(loadHits)).then(function () {
+      TIAN.forEach(function (k) {
+        var ch = WK[k].n;
+        pools[k] = HITS[k].r.filter(function (r) {
+          if (r[0] < 2 || r[4].length !== 1 || r[4][0][1] !== 1 || r[3][r[4][0][0]] !== ch) return false;
+          var body = strip(r[3]), n = 0; if (body.length < 5 || body.length > 14) return false;
+          for (var i = 0; i < r[3].length; i++) if (OTHER.indexOf(r[3][i]) >= 0) n++;
+          return n === 1 && r[3].split(/[，；：、]/).every(function (seg) { return strip(seg).length <= 7; });
+        });
+      });
+      start();
+    }).catch(function () { tg.innerHTML = '<p>诗句没有加载出来，请刷新再试。</p>'; });
+    function start() {
+      var order = sample(TIAN, 6).concat(sample(TIAN, 4)), seen = {};
+      st = { i: 0, qs: order.map(function (k) { var r; do { r = pick(pools[k]); } while (seen[r[3]]); seen[r[3]] = 1; return { k: k, r: r, a: null }; }) };
+      ask();
+    }
+    function marks() { return '<span class="tian-marks" aria-hidden="true">' + st.qs.map(function (q, i) { return '<i class="' + (q.a == null ? (i === st.i ? 'now' : '') : q.a === q.k ? 'y' : 'n') + '"></i>'; }).join('') + '</span>'; }
+    function verse(q, open) {
+      var r = q.r, p = r[4][0][0], o = '';
+      for (var i = 0; i < r[3].length; i++) {
+        o += i === p ? (open ? '<span class="hit">' + r[3][i] + '</span>' : '<span class="kong" aria-label="空一字"></span>') : esc(r[3][i]);
+        if ('，；：、'.indexOf(r[3][i]) >= 0 && i < r[3].length - 1) o += '<br>';
+      }
+      return o;
+    }
+    function src(q) { var d = HITS[q.k], r = q.r, au = d.a[r[1]]; return C[r[0]].n + (au ? ' · ' + esc(au) : '') + (r[2] ? '《' + esc(r[2].slice(0, 16)) + '》' : ''); }
+    function ask() {
+      var q = st.qs[st.i];
+      tg.innerHTML = '<div class="tian-top"><span>第 ' + (st.i + 1) + ' 句，共 ' + st.qs.length + ' 句</span>' + marks() + '</div>' +
+        '<div class="tian-mid"><p class="tian-verse" id="tv">' + verse(q, false) + '</p></div>' +
+        '<div class="rack six in" id="tr6" role="group" aria-label="选一件兵器填进去">' + TIAN.map(function (k, i) { return '<button data-k="' + k + '">' + ART.svg(k) + '<b>' + WK[k].n + '</b><kbd>' + (i + 1) + '</kbd></button>'; }).join('') + '</div>' +
+        '<div class="tian-fb" id="tf" aria-live="polite"><span style="color:#9a9e9e">点一件，或者按数字键 1 到 6。</span></div>';
+      tg.querySelector('#tr6').onclick = function (e) { var b = e.target.closest('button'); if (b) answer(b.dataset.k); };
+    }
+    function answer(k) {
+      var q = st.qs[st.i]; if (q.a != null) return; q.a = k;
+      tg.querySelectorAll('#tr6 button').forEach(function (b) { b.disabled = true; b.classList.toggle('yes', b.dataset.k === q.k); b.classList.toggle('no', b.dataset.k === k && k !== q.k); });
+      tg.querySelector('#tv').innerHTML = verse(q, true);
+      tg.querySelector('.tian-top').innerHTML = '<span>第 ' + (st.i + 1) + ' 句，共 ' + st.qs.length + ' 句</span>' + marks();
+      var last = st.i === st.qs.length - 1;
+      tg.querySelector('#tf').innerHTML = '<p>' + (k === q.k ? '对。' : '诗人写的是' + WK[q.k].n + '，你填的是' + WK[k].n + '。') + '<small>' + src(q) + '</small></p><button class="btn" id="tnx">' + (last ? '看结果' : '下一句') + '</button>';
+      var nx = tg.querySelector('#tnx'); nx.onclick = next; nx.focus({ preventScroll: true });
+    }
+    function next() { if (st.qs[st.i].a == null) return; st.i++; if (st.i >= st.qs.length) end(); else ask(); }
+    function end() {
+      var right = st.qs.filter(function (q) { return q.a === q.k; }).length, pj = st.qs.filter(function (q) { return q.a === 'jian'; }).length, tj = st.qs.filter(function (q) { return q.k === 'jian'; }).length;
+      var bias = pj > tj ? '你有 ' + pj + ' 次填了剑，可这十句里真正写剑的只有 ' + tj + ' 句。拿不准的时候先想到剑，诗人也是这样。' : pj < tj ? '这十句里有 ' + tj + ' 句写剑，你只填了 ' + pj + ' 次。你对剑没有偏爱。' : '你填了 ' + pj + ' 次剑，这十句里写剑的正好是 ' + tj + ' 句。';
+      st.i = -1;
+      tg.innerHTML = '<div class="tian-top"><span>十句填完</span>' + marks() + '</div>' +
+        '<p class="tian-sum"><b class="num">' + right + '</b> / 10</p><p class="tian-bias">' + bias + '</p>' +
+        '<ol class="tian-list">' + st.qs.map(function (q) { return '<li class="' + (q.a === q.k ? 'y' : 'n') + '"><span>' + mark(q.r[3], q.r[4]) + (q.a === q.k ? '' : '<em>你填的是' + WK[q.a].n + '</em>') + '</span><small>' + src(q) + '</small></li>'; }).join('') + '</ol>' +
+        '<p class="tian-note">这十句是六种兵器轮着抽的，不代表它们在诗里的真实比例。真实的比例差得很远：唐诗里写到剑的有 ' + fmt(WK.jian.by.tang.poems) + ' 篇，写到弩的只有 ' + WK.nu.by.tang.poems + ' 篇。</p>' +
+        '<p class="wen-act"><button class="btn" id="tag">再来十句</button><a href="#/">回长卷，看这个落差</a></p>';
+      tg.querySelector('#tag').onclick = start; tg.scrollIntoView({ block: 'nearest' });
+    }
+    keyH = function (e) {
+      if (!st || st.i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+      var q = st.qs[st.i], n = '123456'.indexOf(e.key);
+      if (q.a == null && n >= 0) { e.preventDefault(); answer(TIAN[n]); }
+    };
+    document.addEventListener('keydown', keyH);
+  }
+
   // ---------- 飞花令 ----------
   var ling = { k: 'jian', used: {}, n: 0 };
   function strip(s) { return s.replace(/[，。；：、？！,.;:!?\s“”‘’《》]/g, ''); }
@@ -341,7 +474,7 @@
       '<div class="pick" id="lk">' + W.filter(function (w) { return C.reduce(function (s, c) { return s + w.by[c.k].sents; }, 0) >= 90; }).map(function (w) { return '<button data-k="' + w.k + '">' + w.n.slice(0, 1) + '</button>'; }).join('') + '</div>' +
       '<ol class="ling-log" id="ll"></ol>' +
       '<div class="field"><label for="li" style="font-size:14px">你接</label><input id="li" autocomplete="off" placeholder="输入一句"><button class="btn" id="lgo">接</button><button class="btn line" id="lhint">给点提示</button></div>' +
-      '<p class="score" id="ls"></p><p class="kv">诗库只有《诗经》《楚辞》、唐诗、宋诗、宋词和元曲，汉魏六朝和明清的句子接不上。</p></div>';
+      '<p class="score" id="ls"></p><p class="kv"><a href="#/ling">回到填兵器</a>。诗库只有《诗经》《楚辞》、唐诗、宋诗、宋词和元曲，汉魏六朝和明清的句子接不上。</p></div>';
     var log = app.querySelector('#ll'), inp = app.querySelector('#li'), sc = app.querySelector('#ls'), w, d, pool;
     function say(who, html, cls) { var li = document.createElement('li'); if (cls) li.className = cls; li.innerHTML = '<i>' + who + '</i><div>' + html + '</div>'; log.appendChild(li); li.scrollIntoView({ block: 'nearest' }); }
     function src(r) { return '<small>' + C[r[0]].n + (d.a[r[1]] ? ' · ' + esc(d.a[r[1]]) : '') + (r[2] ? '《' + esc(r[2].slice(0, 16)) + '》' : '') + '</small>'; }
@@ -409,9 +542,11 @@
   function route() {
     var h = location.hash || '#/', m, key = 'juan';
     document.title = '刀光诗影';
+    if (keyH) { document.removeEventListener('keydown', keyH); keyH = null; }
     if ((m = h.match(/^#\/pu(?:\/(\w+))?/))) { key = 'pu'; viewPu(m[1]); }
     else if ((m = h.match(/^#\/ren(?:\/([^/?#]+))?/))) { key = 'ren'; var nm = null; try { nm = m[1] ? decodeURIComponent(m[1]) : null; } catch (e) {} viewRen(nm); }
-    else if (h.indexOf('#/ling') === 0) { key = 'ling'; viewLing(); }
+    else if (h.indexOf('#/ling/fei') === 0) { key = 'ling'; viewLing(); }
+    else if (h.indexOf('#/ling') === 0) { key = 'ling'; viewTian(); }
     else if (h.indexOf('#/fa') === 0) { key = 'fa'; viewFa(); }
     else if (h.charAt(1) === '/' || h === '#' || !app.firstChild) { viewJuan(); if (h.charAt(1) !== '/' && h.length > 1) { var t = document.getElementById(h.slice(1)); if (t) t.scrollIntoView(); } else window.scrollTo(0, 0); }
     document.querySelectorAll('.top nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.nav === key); });
