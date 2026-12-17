@@ -218,7 +218,7 @@
     s += '<section class="ta end"><div class="wrap card-box"><canvas id="card" width="600" height="900" aria-label="抽到的诗句"></canvas>' +
       '<div><h2 class="ke">抽一句，带走</h2><p>从三万多句写到兵器的诗里随手抽一句，做成一张拓片。</p>' +
       '<p style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn" id="draw">再抽一句</button><button class="btn line" id="save">保存图片</button></p>' +
-      '<p style="font-size:14px">还想接着逛：<a href="#/pu">十三种兵器的谱页</a>，<a href="#/ren">查一位诗人写了哪些兵器</a>，或者<a href="#/ling">去填十句兵器</a>。</p></div></div></section>';
+      '<p style="font-size:14px">还想接着逛：<a href="#/pu">十三种兵器的谱页</a>，<a href="#/ren">查一位诗人写了哪些兵器</a>，或者<a href="#/zhan">去斩几句诗</a>。</p></div></div></section>';
     app.innerHTML = s;
     reveal();
     // 诗句
@@ -390,6 +390,202 @@
     if (!name) window.scrollTo(0, 0);
   }
 
+  // ---------- 演武：游戏入口 ----------
+  function viewYan() {
+    document.title = '演武 · 刀光诗影';
+    var g = [
+      ['zhan', 'jian', '斩句', '诗句从上面落下来。写兵器的，划一刀；兵器字只是地名、器物、隐语的，放过去。六十秒。', '最好玩'],
+      ['ling', 'gong', '填兵器', '十句真诗，各挖掉一个兵器字，六件里选一件填回去。看看你会不会也先想到剑。', ''],
+      ['ling/fei', 'ji', '飞花令', '选一种兵器，我出一句，你接一句。只认诗库里真有的原句。', '']
+    ];
+    app.innerHTML = '<div class="wrap" style="padding-top:34px"><header class="zhang-h"><div class="zhang-n"><small>演武</small>武</div><h2>三种玩法，用的都是诗库里的真句子</h2></header>' +
+      '<div class="yan">' + g.map(function (x, i) {
+        return '<a class="yan-a' + (i ? '' : ' big ta') + ' rv" href="#/' + x[0] + '"><span class="yan-art">' + ART.svg(x[1]) + '</span><b class="ke">' + x[2] + '</b><p>' + x[3] + '</p>' + (x[4] ? '<small>' + x[4] + '</small>' : '') + '<i>进去 →</i></a>';
+      }).join('') + '</div></div>';
+    reveal(); window.scrollTo(0, 0);
+  }
+
+  // ---------- 斩句 ----------
+  var ZHAN_K = ['jian', 'dao', 'gong', 'shi', 'ge', 'ji', 'qiang'], GAME_CH = '剑刀弓弩箭矢镞镝戟枪矛槊戈钺铠鍪';
+  function loadZhan() {
+    return new Promise(function (res, rej) {
+      if (window.DGSY_ZHAN) return res(window.DGSY_ZHAN);
+      var s = document.createElement('script'); s.src = 'data/zhan.js'; s.onload = function () { res(window.DGSY_ZHAN); }; s.onerror = rej; document.head.appendChild(s);
+    });
+  }
+  function shapeOK(sent) {
+    var body = strip(sent), n = 0; if (body.length < 5 || body.length > 14) return false;
+    for (var i = 0; i < sent.length; i++) if (GAME_CH.indexOf(sent[i]) >= 0) n++;
+    return n === 1 && sent.split(/[，；：、]/).every(function (x) { return strip(x).length <= 7; });
+  }
+  function viewZhan() {
+    document.title = '斩句 · 刀光诗影';
+    var best = +(localStorage.getItem('dgsy-zhan-best') || 0);
+    app.innerHTML = '<div class="wrap" style="padding-top:34px"><header class="zhang-h"><div class="zhang-n"><small>演武</small>斩</div><h2>斩句：哪一句在写兵器</h2></header>' +
+      '<div class="ta zhan" id="zs"><canvas class="zhan-ink" id="zc"></canvas><div class="zhan-hud"><span id="zt">60</span><span id="zsc">0</span><span class="zhan-life" id="zl"></span><button class="zhan-snd" id="zsd" aria-pressed="true">声</button></div><div class="zhan-field" id="zf"></div>' +
+      '<div class="zhan-cover" id="zv"><div><p class="zhan-rule"><b class="ke">斩</b>诗句会从上面落下。<br>句里的兵器字<em>当兵器用</em>（打比方也算），就按住鼠标<em>划过</em>它；<br>兵器字只是地名、器物、隐语，<em>放它过去</em>。</p>' +
+      '<div class="zhan-demo" aria-hidden="true"><div class="jian-p"><span>拔</span><span class="w">剑</span><span>四</span><span>顾</span></div><i class="demo-cut"></i><div class="jian-p dim"><span class="w">剑</span><span>阁</span><span>峥</span><span>嵘</span></div></div>' +
+      '<p class="zhan-meta">六十秒。斩错三次出局。连斩有加成。键盘也能玩：数字键斩对应那一列最低的一句。' + (best ? '<br>你的最好成绩：' + best + ' 分。' : '') + '</p>' +
+      '<button class="btn" id="zgo" disabled>取句中……</button></div></div></div>' +
+      '<p class="kv" style="margin-top:12px">干扰句全部取自本站方法页里的“排除词表”：程序数兵器时，正是靠这张表把它们拦下的。斩完你会知道，你和程序谁更准。</p></div>';
+    window.scrollTo(0, 0);
+    var stage = app.querySelector('#zs'), field = app.querySelector('#zf'), cv = app.querySelector('#zc'), g = cv.getContext('2d'), cover = app.querySelector('#zv'), go = app.querySelector('#zgo');
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, POS = [], NEG = [], Z, st = null, raf = 0, snd = true, ac = null;
+    Promise.all(ZHAN_K.map(loadHits).concat([loadZhan()])).then(function (all) {
+      Z = all[all.length - 1];
+      ZHAN_K.forEach(function (k) {
+        HITS[k].r.forEach(function (r) { if (r[0] >= 2 && r[4].length === 1 && r[4][0][1] === 1 && shapeOK(r[3])) POS.push({ k: k, r: r }); });
+      });
+      Object.keys(Z.d).forEach(function (t) { Z.d[t].forEach(function (r) { if (shapeOK(r[3])) NEG.push({ t: t, r: r }); }); });
+      go.disabled = false; go.textContent = '开始';
+    }).catch(function () { go.textContent = '诗句没有加载出来，请刷新'; });
+    go.onclick = start;
+    app.querySelector('#zsd').onclick = function () { snd = !snd; this.setAttribute('aria-pressed', snd); this.classList.toggle('off', !snd); };
+    function size() { var b = stage.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = b.width * d; cv.height = b.height * d; cv.style.width = b.width + 'px'; cv.style.height = b.height + 'px'; g.setTransform(d, 0, 0, d, 0, 0); return b; }
+    // 声音：一段滤过的噪声，像刀划过空气
+    function whoosh(hi) {
+      if (!snd) return;
+      try {
+        ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+        var n = ac.sampleRate * 0.22, buf = ac.createBuffer(1, n, ac.sampleRate), ch = buf.getChannelData(0);
+        for (var i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+        var s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+        s.buffer = buf; f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(hi ? 2600 : 900, ac.currentTime); f.frequency.exponentialRampToValueAtTime(hi ? 5200 : 300, ac.currentTime + 0.2);
+        v.gain.value = hi ? 0.32 : 0.22; s.connect(f); f.connect(v); v.connect(ac.destination); s.start();
+      } catch (e) {}
+    }
+    function start() {
+      var b = size(), lanes = Math.max(3, Math.min(6, Math.floor(b.width / 150)));
+      st = { t0: performance.now(), last: performance.now(), next: 0, items: [], score: 0, combo: 0, life: 3, lanes: lanes, w: b.width, h: b.height,
+        hit: [], miss: [], bad: [], pass: 0, used: {}, trail: [], down: false, over: false };
+      field.innerHTML = ''; cover.hidden = true; lifeDraw(); app.querySelector('#zsc').textContent = '0';
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+    }
+    function lifeDraw() { app.querySelector('#zl').innerHTML = [0, 1, 2].map(function (i) { return '<i class="' + (i < st.life ? '' : 'gone') + '"></i>'; }).join(''); }
+    function spawn(now) {
+      var el = (now - st.t0) / 1000, neg = Math.random() < 0.36, src = neg ? NEG : POS, it, tries = 0;
+      do { it = pick(src); tries++; } while (st.used[it.r[3]] && tries < 20); st.used[it.r[3]] = 1;
+      var sent = it.r[3], wpos = [], i;
+      if (neg) { var p = sent.indexOf(it.t); for (i = 0; i < it.t.length; i++) wpos.push(p + i); } else wpos.push(it.r[4][0][0]);
+      var cols = [], col = '';
+      for (i = 0; i < sent.length; i++) {
+        var ch = sent[i]; if ('。？！'.indexOf(ch) >= 0) continue;
+        if ('，；：、'.indexOf(ch) >= 0) { cols.push(col); col = ''; continue; }
+        col += wpos.indexOf(i) >= 0 ? '<span class="w">' + esc(ch) + '</span>' : esc(ch);
+      }
+      if (col) cols.push(col);
+      var d = document.createElement('div'); d.className = 'jian-p'; d.innerHTML = cols.map(function (c) { return '<p>' + c + '</p>'; }).join('');
+      field.appendChild(d);
+      var lw = st.w / st.lanes, busy = {}, lane;
+      st.items.forEach(function (o) { if (o.y < 120) busy[o.lane] = 1; });
+      var free = []; for (i = 0; i < st.lanes; i++) if (!busy[i]) free.push(i); lane = free.length ? pick(free) : Math.floor(Math.random() * st.lanes);
+      var bw = d.offsetWidth, bh = d.offsetHeight;
+      var o = { el: d, neg: neg, it: it, lane: lane, x: lane * lw + (lw - bw) / 2 + (Math.random() - 0.5) * Math.max(0, lw - bw - 16) * 0.6, y: -bh, w: bw, h: bh,
+        v: 62 + el * 1.5 + Math.random() * 18, cut: 0 };
+      d.style.left = o.x + 'px'; d.style.transform = 'translateY(' + o.y + 'px)';
+      st.items.push(o);
+    }
+    function float(x, y, html, cls) {
+      var f = document.createElement('div'); f.className = 'zhan-f ' + (cls || ''); f.innerHTML = html; f.style.left = x + 'px'; f.style.top = y + 'px'; field.appendChild(f);
+      setTimeout(function () { f.remove(); }, cls === 'gloss' ? 2600 : 1100);
+    }
+    function cut(o, ang) {
+      o.cut = 1; var el = o.el;
+      if (!o.neg) el.querySelector('.w').classList.add('hit');
+      if (!calm && el.animate) {
+        var y = o.h * (0.35 + Math.random() * 0.3), a = el.cloneNode(true), b = el.cloneNode(true);
+        [a, b].forEach(function (c) { c.style.transform = 'translateY(' + o.y + 'px)'; field.appendChild(c); });
+        a.style.clipPath = 'polygon(0 0,100% 0,100% ' + (y - 8 * ang) + 'px,0 ' + (y + 8 * ang) + 'px)';
+        b.style.clipPath = 'polygon(0 ' + (y + 8 * ang) + 'px,100% ' + (y - 8 * ang) + 'px,100% 100%,0 100%)';
+        a.animate([{ transform: 'translateY(' + o.y + 'px)', opacity: 1 }, { transform: 'translate(-26px,' + (o.y - 22) + 'px) rotate(-7deg)', opacity: 0 }], { duration: 700, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+        b.animate([{ transform: 'translateY(' + o.y + 'px)', opacity: 1 }, { transform: 'translate(22px,' + (o.y + 70) + 'px) rotate(6deg)', opacity: 0 }], { duration: 800, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' });
+        setTimeout(function () { a.remove(); b.remove(); }, 820);
+        el.remove();
+      } else { el.style.opacity = 0; setTimeout(function () { el.remove(); }, 300); }
+      var cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+      if (!o.neg) {
+        st.combo++; var add = 10 * Math.min(5, 1 + Math.floor(st.combo / 3)); st.score += add; st.hit.push(o.it);
+        float(cx, cy, '+' + add + (st.combo >= 3 ? '<small>连斩 ' + st.combo + '</small>' : ''), 'ok'); whoosh(true);
+      } else {
+        st.combo = 0; st.life--; st.bad.push(o.it); lifeDraw(); whoosh(false);
+        float(Math.min(Math.max(cx, 120), st.w - 120), Math.min(Math.max(cy, 110), st.h - 80), '<b>' + o.it.t + '</b>' + esc(Z.g[o.it.t]), 'gloss');
+        stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake');
+        if (st.life <= 0) end();
+      }
+      app.querySelector('#zsc').textContent = st.score;
+    }
+    // 划：按住拖动，轨迹扫过一句的宽度一半以上才算
+    function pt(e) { var b = stage.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top, t: performance.now() }; }
+    stage.addEventListener('pointerdown', function (e) { if (!st || st.over || e.target.closest('button')) return; st.down = true; st.trail = [pt(e)]; st.sweep = {}; stage.setPointerCapture(e.pointerId); e.preventDefault(); });
+    stage.addEventListener('pointermove', function (e) {
+      if (!st || !st.down) return; var p = pt(e), q = st.trail[st.trail.length - 1]; st.trail.push(p);
+      var steps = Math.max(1, Math.ceil(Math.hypot(p.x - q.x, p.y - q.y) / 5));
+      st.items.forEach(function (o, idx) {
+        if (o.cut) return; var sw = st.sweep[idx] || (st.sweep[idx] = { a: 1e9, b: -1e9 });
+        for (var s = 0; s <= steps; s++) { var x = q.x + (p.x - q.x) * s / steps, y = q.y + (p.y - q.y) * s / steps; if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) { sw.a = Math.min(sw.a, x); sw.b = Math.max(sw.b, x); } }
+        if (sw.b - sw.a >= o.w * 0.55) cut(o, (p.y - q.y) / (Math.abs(p.x - q.x) + 1));
+      });
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { stage.addEventListener(ev, function () { if (st) st.down = false; }); });
+    keyH = function (e) {
+      if (!st || st.over || e.ctrlKey || e.metaKey || e.altKey) return; var n = parseInt(e.key, 10) - 1; if (!(n >= 0 && n < st.lanes)) return;
+      var low = null; st.items.forEach(function (o) { if (!o.cut && o.lane === n && o.y > -o.h * 0.4 && (!low || o.y > low.y)) low = o; });
+      if (low) { e.preventDefault(); cut(low, 0.2); }
+    };
+    document.addEventListener('keydown', keyH);
+    function tick(now) {
+      if (!document.body.contains(stage)) return;
+      var dt = Math.min(0.05, (now - st.last) / 1000), el = (now - st.t0) / 1000; st.last = now;
+      var left = Math.max(0, 60 - el); app.querySelector('#zt').textContent = Math.ceil(left);
+      if (left <= 0) return end();
+      if (now >= st.next) { spawn(now); st.next = now + Math.max(620, 1500 - el * 15) * (0.75 + Math.random() * 0.5); }
+      st.items = st.items.filter(function (o) {
+        if (o.cut) return false;
+        o.y += o.v * dt; o.el.style.transform = 'translateY(' + o.y + 'px)';
+        if (o.y > st.h) {
+          o.el.remove();
+          if (o.neg) { st.pass++; st.score += 2; app.querySelector('#zsc').textContent = st.score; }
+          else { st.miss.push(o.it); st.combo = 0; float(o.x + o.w / 2, st.h - 30, '漏', 'lou'); }
+          return false;
+        }
+        return true;
+      });
+      // 墨痕
+      g.clearRect(0, 0, st.w, st.h);
+      var tr = st.trail = st.trail.filter(function (p) { return now - p.t < 260; });
+      for (var i = 1; i < tr.length; i++) {
+        var a = 1 - (now - tr[i].t) / 260; g.strokeStyle = 'rgba(230,228,220,' + (a * 0.9) + ')'; g.lineWidth = 1 + a * 7; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(tr[i - 1].x, tr[i - 1].y); g.lineTo(tr[i].x, tr[i].y); g.stroke();
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    function line(it, neg, k) {
+      var d = neg ? Z : HITS[it.k], r = it.r, au = d.a[r[1]], s = r[3], h;
+      if (neg) { var p = s.indexOf(it.t); h = esc(s.slice(0, p)) + '<u>' + esc(it.t) + '</u>' + esc(s.slice(p + it.t.length)); } else h = mark(s, r[4]);
+      return '<li><span>' + h + (neg ? '<em>' + esc(it.t) + '：' + esc(Z.g[it.t]) + '</em>' : '') + '</span><small>' + C[r[0]].n + (au ? ' · ' + esc(au) : '') + (r[2] ? '《' + esc(r[2].slice(0, 14)) + '》' : '') + '</small></li>';
+    }
+    function end() {
+      if (st.over) return; st.over = true; cancelAnimationFrame(raf); st.down = false; g.clearRect(0, 0, st.w, st.h);
+      st.items.forEach(function (o) { o.el.remove(); });
+      var nb = st.score > best; if (nb) { best = st.score; try { localStorage.setItem('dgsy-zhan-best', best); } catch (e) {} }
+      var tot = st.hit.length + st.miss.length, exN = W.reduce(function (s, w) { return s + (w.excl_n || 0); }, 0);
+      var res = document.createElement('div'); res.className = 'zhan-end';
+      res.innerHTML = '<div class="zhan-end-top"><p class="tian-sum"><b class="num">' + st.score + '</b> 分' + (nb ? '<small>新的最好成绩</small>' : '') + '</p>' +
+        '<p class="zhan-stat"><span>斩中 <b>' + st.hit.length + '</b></span><span>漏掉 <b>' + st.miss.length + '</b></span><span>误斩 <b>' + st.bad.length + '</b></span><span>放过 <b>' + st.pass + '</b></span></p></div>' +
+        '<p class="tian-bias">' + (st.bad.length ? '你误斩的 ' + st.bad.length + ' 句，兵器字都不是兵器。程序没有斩它们，是因为排除词表里写着这些词。' : '一句都没有误斩。') +
+        (tot ? ' 真写兵器的 ' + tot + ' 句里，你斩中了 ' + st.hit.length + ' 句。' : '') + '</p>' +
+        (st.bad.length ? '<h3>斩错的</h3><ol class="tian-list">' + st.bad.map(function (it) { return line(it, true); }).join('') + '</ol>' : '') +
+        (st.miss.length ? '<h3>漏掉的</h3><ol class="tian-list">' + st.miss.slice(0, 6).map(function (it) { return line(it, false); }).join('') + '</ol>' : '') +
+        '<p class="tian-note">程序比你有耐心，但不比你聪明。它在六部书里按排除词表拦下了 ' + fmt(exN) + ' 处兵器字，可这张表是人写的，也会错：比如“旗枪”多数时候是茶叶，所以被排除了；可“村栅立旗枪”里，它就是真的旗和枪。另一边，程序斩下的句子还没有经过人工核对。这就是为什么本站的数字要当作估计来读。</p>' +
+        '<p class="wen-act"><button class="btn" id="zag">再斩一局</button><a href="#/fa">看排除词表</a><a href="#/yan">换个玩法</a></p>';
+      app.querySelector('.zhan').insertAdjacentElement('afterend', res);
+      cover.hidden = false; cover.querySelector('.zhan-rule').innerHTML = '<b class="ke">斩</b>' + (st.life <= 0 ? '三次误斩，出局。' : '六十秒到。');
+      go.textContent = '再来一局'; res.querySelector('#zag').onclick = function () { res.remove(); start(); };
+      res.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      app.querySelectorAll('.zhan-end').forEach(function (x) { if (x !== res) x.remove(); });
+    }
+  }
+
   // ---------- 填兵器：真实诗句挖掉兵器字，让人选 ----------
   var keyH = null, TIAN = ['jian', 'dao', 'gong', 'nu', 'ge', 'ji'], OTHER = '剑刀弓弩戈戟箭矢枪矛槊镞铗';
   function viewTian() {
@@ -397,7 +593,7 @@
     app.innerHTML = '<div class="wrap" style="padding-top:34px;max-width:900px"><header class="zhang-h"><div class="zhang-n"><small>试一试</small>填</div><h2>这一句里，诗人写的是哪件兵器</h2></header>' +
       '<p>十句真实的诗，每句挖掉一个兵器字。六件里选一件填回去。句子出自唐诗、宋诗、宋词和元曲，填完会告诉你出处。</p>' +
       '<div class="ta tian-stage" id="tg"><p style="color:#9a9e9e">正在取诗句……</p></div>' +
-      '<p class="kv" style="margin-top:16px">想换个玩法，可以<a href="#/ling/fei">接飞花令</a>：我出一句，你接一句带同一种兵器的原句。</p></div>';
+      '<p class="kv" style="margin-top:16px">想换个玩法：<a href="#/zhan">斩句</a>，或者<a href="#/ling/fei">接飞花令</a>。</p></div>';
     window.scrollTo(0, 0);
     var tg = app.querySelector('#tg'), pools = {}, st;
     Promise.all(TIAN.map(loadHits)).then(function () {
@@ -474,7 +670,7 @@
       '<div class="pick" id="lk">' + W.filter(function (w) { return C.reduce(function (s, c) { return s + w.by[c.k].sents; }, 0) >= 90; }).map(function (w) { return '<button data-k="' + w.k + '">' + w.n.slice(0, 1) + '</button>'; }).join('') + '</div>' +
       '<ol class="ling-log" id="ll"></ol>' +
       '<div class="field"><label for="li" style="font-size:14px">你接</label><input id="li" autocomplete="off" placeholder="输入一句"><button class="btn" id="lgo">接</button><button class="btn line" id="lhint">给点提示</button></div>' +
-      '<p class="score" id="ls"></p><p class="kv"><a href="#/ling">回到填兵器</a>。诗库只有《诗经》《楚辞》、唐诗、宋诗、宋词和元曲，汉魏六朝和明清的句子接不上。</p></div>';
+      '<p class="score" id="ls"></p><p class="kv"><a href="#/yan">换个玩法</a>。诗库只有《诗经》《楚辞》、唐诗、宋诗、宋词和元曲，汉魏六朝和明清的句子接不上。</p></div>';
     var log = app.querySelector('#ll'), inp = app.querySelector('#li'), sc = app.querySelector('#ls'), w, d, pool;
     function say(who, html, cls) { var li = document.createElement('li'); if (cls) li.className = cls; li.innerHTML = '<i>' + who + '</i><div>' + html + '</div>'; log.appendChild(li); li.scrollIntoView({ block: 'nearest' }); }
     function src(r) { return '<small>' + C[r[0]].n + (d.a[r[1]] ? ' · ' + esc(d.a[r[1]]) : '') + (r[2] ? '《' + esc(r[2].slice(0, 16)) + '》' : '') + '</small>'; }
@@ -527,6 +723,7 @@
       W.map(function (w) { return '<tr><td><a href="#/pu/' + w.k + '">' + w.n + '</a></td><td>' + (w.chars ? w.chars.split('').join('、') : '') + (w.chars && w.terms.length ? '；' : '') + w.terms.join('、') + '</td><td>' + (w.excl.join('、') || '无') + '</td><td class="num">' + fmt(w.excl_n) + '</td></tr>'; }).join('') + '</table></div>' +
       '<h2>已知的问题</h2><ul>' +
       '<li><b>还没有做完人工抽检。</b>程序是按字匹配的，分不清“牛刀小试”和真的刀。仓库的 pipeline/samples 目录里，每种兵器随机抽了一百句，留给人逐句判断是否确为兵器；判完之后才能给出每种兵器的准确率。在那之前，这里的数字应当看作上限附近的估计。</li>' +
+      '<li><b>排除词表也会误伤。</b>“旗枪”多数时候是茶叶（一芽一叶），所以整词排除；但“村栅立旗枪”里它就是真的旗和枪。“剑池”多是苏州虎丘的地名，也有借剑的传说来写剑气的句子。这类词按多数用法处理，少数句子会被错拦。</li>' +
       '<li><b>比喻和典故也算在内。</b>“光阴似箭”“干将莫邪”都会被数到。本站数的是“诗里出现了这件兵器的字眼”，不是“诗人在写一件真的兵器”。</li>' +
       '<li><b>“干戈”单独处理。</b>它多半是战争的代称，不计入“戈”。六部书里共有 ' + fmt(C.reduce(function (s, c) { return s + c.gange; }, 0)) + ' 篇写到“干戈”。</li>' +
       '<li><b>斧、鞭、炮没有收。</b>斧多是樵夫的斧，鞭多是马鞭，炮在诗里多是“炮制”的炮。只收了钺和斧钺、刀斧等几个词。</li>' +
@@ -545,8 +742,10 @@
     if (keyH) { document.removeEventListener('keydown', keyH); keyH = null; }
     if ((m = h.match(/^#\/pu(?:\/(\w+))?/))) { key = 'pu'; viewPu(m[1]); }
     else if ((m = h.match(/^#\/ren(?:\/([^/?#]+))?/))) { key = 'ren'; var nm = null; try { nm = m[1] ? decodeURIComponent(m[1]) : null; } catch (e) {} viewRen(nm); }
-    else if (h.indexOf('#/ling/fei') === 0) { key = 'ling'; viewLing(); }
-    else if (h.indexOf('#/ling') === 0) { key = 'ling'; viewTian(); }
+    else if (h.indexOf('#/ling/fei') === 0) { key = 'yan'; viewLing(); }
+    else if (h.indexOf('#/ling') === 0) { key = 'yan'; viewTian(); }
+    else if (h.indexOf('#/zhan') === 0) { key = 'yan'; viewZhan(); }
+    else if (h.indexOf('#/yan') === 0) { key = 'yan'; viewYan(); }
     else if (h.indexOf('#/fa') === 0) { key = 'fa'; viewFa(); }
     else if (h.charAt(1) === '/' || h === '#' || !app.firstChild) { viewJuan(); if (h.charAt(1) !== '/' && h.length > 1) { var t = document.getElementById(h.slice(1)); if (t) t.scrollIntoView(); } else window.scrollTo(0, 0); }
     document.querySelectorAll('.top nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.nav === key); });

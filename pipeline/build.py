@@ -38,7 +38,7 @@ WEAPONS = [
     dict(k='ji', n='戟', full='戟', chars='戟', terms=[], excl=['戟手', '戟指'], note='门戟、棨戟是仪仗，仍算作戟。'),
     dict(k='qiang', n='枪矛槊', full='枪、矛、槊', chars='枪矛槊', terms=[],
          excl=['欃枪', '搀枪', '枪榆', '旗枪', '枪旗'],
-         note='排除欃枪（彗星）、旗枪（茶叶）、枪榆（《庄子》语）、矛盾。'),
+         note='排除欃枪（彗星）、旗枪（茶叶）、枪榆（《庄子》语）。'),
     dict(k='ge', n='戈', full='戈', chars='戈', terms=[], excl=['干戈', '戈壁'],
          note='“干戈”多是战争的代称，另行统计，不计入戈。'),
     dict(k='fu', n='斧钺', full='钺、斧钺、刀斧等', chars='钺', terms=['斧钺', '刀斧', '斧锧', '斧质', '持斧', '斧刃'], excl=[],
@@ -63,6 +63,24 @@ CORPORA = [
     dict(k='yuanqu', n='元曲', era='元', y='1271 – 1368'),
 ]
 STOP = set('之不而以其有无为于是也与者人一上下中何此在来去时所自如得已相可亦未乃且若即将更又还但或因则及皆惟唯只就向从方于於兮矣哉乎焉耳曰云谁我吾尔君子')
+
+
+# 斩句游戏的干扰句：含下列词、但整句没有任何兵器命中的句子。释义只收把握大的。
+# 剑池、旗枪虽在排除表里，但抽查发现有实指兵器的句子（如“村栅立旗枪”），不拿来当干扰句。
+DECOY = {
+    '剑阁': '地名，蜀道上的关隘', '剑门': '地名，即剑门关', '剑南': '地名，唐代的剑南道', '剑外': '地名，指剑阁以南的蜀地',
+    '刀州': '益州的别称，地名', '梦刀': '王濬梦见三刀又益一刀，后任益州刺史的典故',
+    '刀圭': '量取药末的小匙，借指药', '剪刀': '剪刀，女红用具', '并刀': '并州出产的剪刀', '刀尺': '剪刀和尺子，指裁制衣服',
+    '刀环': '刀柄上的环，“环”谐“还”，是盼归的隐语', '牛刀': '“割鸡焉用牛刀”，比喻大材小用', '刀笔': '书写文书的工具，借指文吏',
+    '刀耕': '刀耕火种，指农事', '刀俎': '切肉的刀和砧板', '钱刀': '钱币',
+    '矢志': '“矢”是发誓', '矢心': '“矢”是发誓', '矢口': '“矢口”是开口、随口说',
+    '漏箭': '漏壶里标示时刻的箭，是计时器', '更箭': '漏壶里报更的箭，是计时器', '晓箭': '漏壶里报晓的箭，是计时器',
+    '箭竹': '一种竹子', '箭笋': '箭竹的笋',
+    '弓鞋': '旧时女子穿的弓形小鞋', '弓弯': '舞蹈里向后弯腰的姿势',
+    '欃枪': '彗星的名字，古人视为兵灾之兆', '搀枪': '即欃枪，彗星',
+    '戟手': '伸手指人，形容发怒', '戟指': '伸手指人，形容发怒',
+}
+GAME_ALL = re.compile('[剑刀弓弩箭矢镞镝戟枪矛槊戈钺铠鍪]')
 
 
 def load(src):
@@ -130,6 +148,13 @@ def main():
     colloc_poet = collections.defaultdict(collections.Counter)      # (兵器, 语料, 诗人) → 字频
     wsent_poet = collections.Counter()
     anyw = {c['k']: 0 for c in CORPORA}
+    def weapon_in(x):
+        for w in WEAPONS:
+            m = w['re_excl'].sub(lambda mm: '\u3000' * len(mm.group(0)), x) if w['re_excl'] else x
+            if w['re'].search(m): return True
+        return False
+    re_decoy = re.compile('|'.join(map(re.escape, sorted(DECOY, key=len, reverse=True))))
+    decoys = collections.defaultdict(list)
     for ci, c in enumerate(CORPORA):
         L = raw[c['k']]; totals[c['k']] = len(L)
         for au, ti, ps in L:
@@ -141,6 +166,11 @@ def main():
             if '干戈' in text: gange[c['k']] += 1
             for s in sents:
                 nsent[c['k']] += 1
+                dm = re_decoy.findall(s)
+                if len(dm) == 1 and ci >= 2 and len(GAME_ALL.findall(s)) == 1:
+                    body = re.sub(r'[，。；：、？！]', '', s); segs = [x for x in re.split(r'[，；：、]', re.sub(r'[。？！]', '', s)) if x]
+                    if 5 <= len(body) <= 14 and all(len(x) <= 7 for x in segs) and not weapon_in(s):
+                        decoys[dm[0]].append([ci, au, ti[:40], s])
                 for ch in set(s):
                     if '\u4e00' <= ch <= '\u9fff': charfreq[c['k']][ch] += 1
             hit_any = False
@@ -221,6 +251,13 @@ def main():
             cw = csv.writer(f); cw.writerow(['语料', '作者', '题目', '句子', '是否确为兵器（是/否/存疑）', '备注'])
             for h in random.sample(H, min(100, len(H))): cw.writerow([CORPORA[h[0]]['n'], h[1], h[2], h[3], '', ''])
         print(w['n'], '命中句', len(H), '排除', sum(excl_hits[w['k']].values()), excl_hits[w['k']].most_common(5), file=sys.stderr)
+    rnd = random.Random(7)
+    dz = {t: rnd.sample(L, min(40, len(L))) for t, L in decoys.items()}
+    authors = sorted({r[1] for L in dz.values() for r in L}); ai = {x: i for i, x in enumerate(authors)}
+    with open(os.path.join(a.out, 'zhan.js'), 'w', encoding='utf-8') as f:
+        f.write('window.DGSY_ZHAN=' + json.dumps(dict(g=DECOY, a=authors, d={t: [[r[0], ai[r[1]], r[2], r[3]] for r in L] for t, L in dz.items()},
+                                                      n={t: len(L) for t, L in decoys.items()}), ensure_ascii=False, separators=(',', ':')) + ';\n')
+    print('干扰句', {t: len(L) for t, L in sorted(decoys.items(), key=lambda kv: -len(kv[1]))}, file=sys.stderr)
     print('异体/繁体写法', meta['variants'][:12], file=sys.stderr)
     print('诗人', len(prow), file=sys.stderr)
 
